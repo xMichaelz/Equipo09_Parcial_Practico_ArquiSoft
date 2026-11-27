@@ -271,4 +271,11 @@ Para regenerar las evidencias con la app corriendo (requiere `curl` y `jq`):
 
 ## Autores
 
-Equipo 9 — Arquitectura de Software (Michael Molina y compañeros).
+Equipo 9 — Arquitectura de Software
+
+**Integrantes:**
+
+Michael Molina Mesa
+Julian Mercado Narvaez
+Juan Manuel Tabares
+Shara Olaya Araque
