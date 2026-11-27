@@ -182,7 +182,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "100 * sum(rate(http_server_requests_seconds_count{application=\"tickets-api\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"tickets-api\"}[5m])), 1e-9)",
+          "expr": "100 * (sum(rate(http_server_requests_seconds_count{application=\"tickets-api\",status=~\"5..\"}[5m])) or vector(0)) / clamp_min(sum(rate(http_server_requests_seconds_count{application=\"tickets-api\"}[5m])), 1e-9)",
           "legendFormat": "",
           "refId": "A"
         }
@@ -562,7 +562,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (cache, result) (rate(cache_gets_total{application=\"tickets-api\"}[1m]))",
+          "expr": "sum by (cache, result) (rate(cache_gets_total{application=\"tickets-api\",result=~\"hit|miss\"}[1m]))",
           "legendFormat": "{{cache}} {{result}}",
           "refId": "A"
         }
@@ -753,5 +753,5 @@
   "timezone": "browser",
   "title": "Tickets API - Equipo 9",
   "uid": "equipo9-tickets-api",
-  "version": 2
+  "version": 3
 }

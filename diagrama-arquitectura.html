@@ -69,7 +69,7 @@ flowchart LR
   <p class="desc">Cinco contenedores Docker orquestados con <code>docker-compose.yml</code>: la API Spring Boot, MySQL 8 (persistencia relacional), Redis 7 (caché de consultas, TTL 60 s), Prometheus (recolección de métricas cada 15 s) y Grafana (dashboards). El perfil <code>h2</code> permite una demo sin infraestructura.</p>
   <div class="toolbar"><button onclick="dl('d2')">Descargar SVG</button></div>
   <div class="diagram" id="d2"><pre class="mermaid">
-flowchart TB
+flowchart LR
   C(["👤 Cliente REST<br/>(curl, Postman, front)"])
   SW(["👤 Desarrollador"])
   OP(["👤 Operaciones"])
