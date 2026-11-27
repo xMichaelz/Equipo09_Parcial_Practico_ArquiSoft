@@ -108,6 +108,7 @@ class TicketApiIntegrationTest {
         @Test
         void listadoPaginado_documentaPageSizeSort() throws Exception {
             mvc.perform(get("/v3/api-docs/v1"))
+                    .andExpect(status().isOk())
                     .andExpect(jsonPath("$.paths['/api/tickets'].get.parameters[*].name",
                             hasItems("page", "size", "sort", "X-API-Version")))
                     .andExpect(jsonPath("$.paths['/api/tickets'].get.parameters[*].name",
