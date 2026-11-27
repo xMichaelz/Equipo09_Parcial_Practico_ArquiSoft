@@ -1,0 +1,6 @@
+# Perfil opcional si se conecta como root (MySQL Workbench / instalación local)
+# Uso: mvn spring-boot:run -Dspring-boot.run.profiles=local-root
+spring:
+  datasource:
+    username: root
+    password: root
