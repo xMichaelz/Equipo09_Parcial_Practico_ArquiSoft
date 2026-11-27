@@ -6,12 +6,17 @@ import com.equipo9.tickets.entity.EstadoTicket;
 import com.equipo9.tickets.entity.PrioridadTicket;
 import com.equipo9.tickets.entity.TipoTicket;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 
 /**
- * Respuesta del POST al crear un ticket PQRS.
+ * Representación completa de un ticket (respuesta del POST de PQRS y del GET /api/tickets/{id}).
  */
-public class TicketCreadoResponse {
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(name = "Ticket", description = "Ticket de atención (INCIDENCIA o PQRS)")
+public class TicketResponse {
 
     private Long id;
     private String numero;
@@ -23,6 +28,7 @@ public class TicketCreadoResponse {
     private String asunto;
     private String descripcion;
     private LocalDateTime creadoEn;
+    private LocalDateTime actualizadoEn;
     private ClienteResumenDto cliente;
     private ServicioResumenDto servicio;
 
@@ -104,6 +110,14 @@ public class TicketCreadoResponse {
 
     public void setCreadoEn(LocalDateTime creadoEn) {
         this.creadoEn = creadoEn;
+    }
+
+    public LocalDateTime getActualizadoEn() {
+        return actualizadoEn;
+    }
+
+    public void setActualizadoEn(LocalDateTime actualizadoEn) {
+        this.actualizadoEn = actualizadoEn;
     }
 
     public ClienteResumenDto getCliente() {

@@ -2,18 +2,36 @@ package com.equipo9.tickets.service;
 
 import com.equipo9.tickets.dto.ClienteResumenDto;
 import com.equipo9.tickets.dto.EstadoTicketResponse;
+import com.equipo9.tickets.dto.EstadoTicketV2Response;
 import com.equipo9.tickets.dto.ServicioResumenDto;
-import com.equipo9.tickets.dto.TicketCreadoResponse;
+import com.equipo9.tickets.dto.TicketResponse;
 import com.equipo9.tickets.entity.Cliente;
 import com.equipo9.tickets.entity.Servicio;
 import com.equipo9.tickets.entity.Ticket;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
+
 @Component
 public class TicketMapper {
 
     public EstadoTicketResponse toEstadoResponse(Ticket ticket) {
-        EstadoTicketResponse response = new EstadoTicketResponse();
+        return fillEstado(new EstadoTicketResponse(), ticket);
+    }
+
+    public EstadoTicketV2Response toEstadoV2Response(Ticket ticket) {
+        EstadoTicketV2Response response = fillEstado(new EstadoTicketV2Response(), ticket);
+        response.setDescripcionEstado(ticket.getEstado().getDescripcion());
+        response.setFinalizado(ticket.getEstado().isFinal());
+        if (ticket.getCreadoEn() != null) {
+            response.setHorasDesdeCreacion(
+                    Math.max(0, Duration.between(ticket.getCreadoEn(), LocalDateTime.now()).toHours()));
+        }
+        return response;
+    }
+
+    private <T extends EstadoTicketResponse> T fillEstado(T response, Ticket ticket) {
         response.setId(ticket.getId());
         response.setNumero(ticket.getNumero());
         response.setTipo(ticket.getTipo());
@@ -28,8 +46,8 @@ public class TicketMapper {
         return response;
     }
 
-    public TicketCreadoResponse toCreadoResponse(Ticket ticket) {
-        TicketCreadoResponse response = new TicketCreadoResponse();
+    public TicketResponse toTicketResponse(Ticket ticket) {
+        TicketResponse response = new TicketResponse();
         response.setId(ticket.getId());
         response.setNumero(ticket.getNumero());
         response.setTipo(ticket.getTipo());
@@ -40,6 +58,7 @@ public class TicketMapper {
         response.setAsunto(ticket.getAsunto());
         response.setDescripcion(ticket.getDescripcion());
         response.setCreadoEn(ticket.getCreadoEn());
+        response.setActualizadoEn(ticket.getActualizadoEn());
         response.setCliente(toClienteResumen(ticket.getCliente()));
         response.setServicio(toServicioResumen(ticket.getServicio()));
         return response;

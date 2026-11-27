@@ -3,6 +3,7 @@
 services:
   mysql:
     image: mysql:8.0
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
     container_name: tickets-mysql
     restart: unless-stopped
     environment:
@@ -10,6 +11,7 @@ services:
       MYSQL_DATABASE: tickets_db
       MYSQL_USER: tickets
       MYSQL_PASSWORD: tickets123
+      TZ: America/Bogota
     ports:
       - "3306:3306"
     volumes:

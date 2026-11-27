@@ -2,7 +2,7 @@ package com.equipo9.tickets.service;
 
 import com.equipo9.tickets.dto.CrearPqrsRequest;
 import com.equipo9.tickets.dto.EstadoTicketResponse;
-import com.equipo9.tickets.dto.TicketCreadoResponse;
+import com.equipo9.tickets.dto.TicketResponse;
 import com.equipo9.tickets.entity.*;
 import com.equipo9.tickets.exception.ResourceNotFoundException;
 import com.equipo9.tickets.repository.ClienteRepository;
@@ -114,12 +114,12 @@ class TicketServiceTest {
             return t;
         });
 
-        TicketCreadoResponse mapeado = new TicketCreadoResponse();
+        TicketResponse mapeado = new TicketResponse();
         mapeado.setId(10L);
         mapeado.setNumero("PQRS-2026-0002");
-        when(ticketMapper.toCreadoResponse(any(Ticket.class))).thenReturn(mapeado);
+        when(ticketMapper.toTicketResponse(any(Ticket.class))).thenReturn(mapeado);
 
-        TicketCreadoResponse resultado = ticketService.crearPqrs(request);
+        TicketResponse resultado = ticketService.crearPqrs(request);
 
         assertEquals(10L, resultado.getId());
         ArgumentCaptor<Ticket> captor = ArgumentCaptor.forClass(Ticket.class);

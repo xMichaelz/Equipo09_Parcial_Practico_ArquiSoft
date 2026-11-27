@@ -1,8 +1,16 @@
 package com.equipo9.tickets.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
+/**
+ * Cuerpo JSON uniforme para todas las respuestas de error de la API.
+ */
+@JsonInclude(JsonInclude.Include.NON_NULL)
+@Schema(name = "Error", description = "Respuesta de error estándar")
 public class ErrorResponse {
 
     private LocalDateTime timestamp;

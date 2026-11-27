@@ -4,11 +4,14 @@ import com.equipo9.tickets.entity.EstadoTicket;
 import com.equipo9.tickets.entity.PrioridadTicket;
 import com.equipo9.tickets.entity.TipoTicket;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.time.LocalDateTime;
 
 /**
- * Respuesta del GET: estado de un ticket de atención a incidencias.
+ * Respuesta del GET (v1): estado de un ticket de atención a incidencias.
  */
+@Schema(name = "EstadoTicketV1", description = "Estado de un ticket de incidencia (versión 1)")
 public class EstadoTicketResponse {
 
     private Long id;

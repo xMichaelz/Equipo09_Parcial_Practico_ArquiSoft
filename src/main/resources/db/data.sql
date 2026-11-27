@@ -1,11 +1,13 @@
 -- Datos de ejemplo para demostrar el GET de estado de tickets
+SET NAMES utf8mb4;
 USE tickets_db;
 
 INSERT INTO cliente (id, documento, tipo_documento, nombre, email, telefono, direccion, activo)
 VALUES
     (1, '1001234567', 'CC', 'Ana María Rojas', 'ana.rojas@email.com', '3001112233', 'Calle 10 #20-30, Bogotá', TRUE),
     (2, '1007654321', 'CC', 'Carlos Pérez Gómez', 'carlos.perez@email.com', '3109876543', 'Carrera 15 #45-12, Medellín', TRUE),
-    (3, '900123456', 'NIT', 'Empresa Demo SAS', 'soporte@empresademo.com', '6015556677', 'Av. El Dorado #68-90, Bogotá', TRUE)
+    (3, '900123456', 'NIT', 'Empresa Demo SAS', 'soporte@empresademo.com', '6015556677', 'Av. El Dorado #68-90, Bogotá', TRUE),
+    (4, '1019998877', 'CC', 'Cliente Retirado', 'retirado@email.com', '3200000000', 'Calle 1 #1-1, Cali', FALSE)
 ON DUPLICATE KEY UPDATE nombre = VALUES(nombre);
 
 INSERT INTO servicio (id, codigo, nombre, tipo, descripcion, activo)

@@ -18,17 +18,23 @@ spring:
   sql:
     init:
       mode: never
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  hateoas:
+    use-hal-as-default-json-media-type: true
 
 server:
   port: 8080
 
-# Versionamiento de API vía Custom Request Header
+# Versionamiento de API vía Custom Request Header (X-API-Version)
 api:
   version:
-    header: X-API-Version
-    current: "1"
+    current: "2"
     supported:
       - "1"
+      - "2"
 
 springdoc:
   api-docs:
@@ -36,6 +42,7 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operations-sorter: method
+    display-request-duration: true
 
 logging:
   level:
