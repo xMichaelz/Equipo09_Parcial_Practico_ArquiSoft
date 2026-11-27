@@ -1,0 +1,54 @@
+# Configuración de pruebas: H2 + caché simple (sin Redis ni MySQL)
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:tickets_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:db/h2-schema.sql
+      data-locations: classpath:db/h2-data.sql
+  jackson:
+    default-property-inclusion: non_null
+  cache:
+    type: simple
+  data:
+    web:
+      pageable:
+        default-page-size: 10
+        max-page-size: 50
+
+api:
+  version:
+    current: "2"
+    supported:
+      - "1"
+      - "2"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: tickets-api
+  prometheus:
+    metrics:
+      export:
+        enabled: true
