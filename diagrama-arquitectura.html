@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura – API de Tickets (Equipo 9)</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1c2430; --muted:#5b6675; --line:#d9dee5; --accent:#1f6feb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:24px 32px 12px; }
+  header h1 { margin:0 0 4px; font-size:22px; }
+  header p { margin:0; color:var(--muted); font-size:14px; }
+  nav { display:flex; flex-wrap:wrap; gap:8px; padding:12px 32px; }
+  nav button { border:1px solid var(--line); background:var(--card); color:var(--ink); padding:8px 14px; border-radius:8px; cursor:pointer; font-size:14px; }
+  nav button.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+  main { padding:8px 32px 40px; }
+  section { display:none; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  section.active { display:block; }
+  section h2 { margin:0 0 6px; font-size:18px; }
+  section .desc { margin:0 0 16px; color:var(--muted); font-size:14px; line-height:1.5; }
+  .diagram { overflow:auto; text-align:center; }
+  .toolbar { display:flex; gap:8px; margin-bottom:12px; }
+  .toolbar button { border:1px solid var(--line); background:var(--card); padding:6px 10px; border-radius:6px; cursor:pointer; font-size:13px; }
+  @media print { nav, .toolbar { display:none; } section { display:block !important; page-break-after:always; border:none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Diagrama de arquitectura – API REST de Tickets (Equipo 9)</h1>
+  <p>Spring Boot 3.3 · Java 17 · Spring Data JPA · HATEOAS · MySQL 8 · springdoc-openapi. Modelo C4 (niveles 1–3), despliegue UML, secuencia y modelo de datos.</p>
+</header>
+
+<nav id="tabs">
+  <button data-t="t1" class="active">1. Contexto (C4 N1)</button>
+  <button data-t="t2">2. Contenedores (C4 N2)</button>
+  <button data-t="t3">3. Componentes (C4 N3)</button>
+  <button data-t="t4">4. Despliegue</button>
+  <button data-t="t5">5. Secuencia POST PQRS</button>
+  <button data-t="t6">6. Modelo de datos</button>
+</nav>
+
+<main>
+
+<section id="t1" class="active">
+  <h2>Nivel 1 – Diagrama de contexto</h2>
+  <p class="desc">El cliente o agente consume la API REST de tickets (incidencias de internet/TV y PQRS) y consulta su documentación en Swagger UI. La API persiste en MySQL.</p>
+  <div class="toolbar"><button onclick="dl('d1')">Descargar SVG</button></div>
+  <div class="diagram" id="d1"><pre class="mermaid">
+flowchart LR
+  U(["👤 Cliente / Agente de soporte<br/><i>Consulta estado de incidencias<br/>y registra PQRS</i>"])
+  D(["👤 Desarrollador<br/><i>Revisa la documentación<br/>y prueba endpoints</i>"])
+  S["<b>Sistema de Tickets API</b><br/>[Sistema de software]<br/>Gestiona tickets de incidencia y PQRS<br/>para servicios de telecomunicaciones"]
+  DB[("<b>MySQL 8</b><br/>[Sistema externo]<br/>Base de datos tickets_db")]
+  U -- "HTTPS/JSON<br/>X-API-Version" --> S
+  D -- "Swagger UI /<br/>OpenAPI JSON" --> S
+  S -- "JDBC" --> DB
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
+  classDef ext fill:#6b6b6b,stroke:#444,color:#fff
+  class U,D person
+  class S sys
+  class DB ext
+  </pre></div>
+</section>
+
+<section id="t2">
+  <h2>Nivel 2 – Diagrama de contenedores</h2>
+  <p class="desc">Una aplicación Spring Boot (JAR ejecutable en el puerto 8080) con sus tres puntos de entrada y una base de datos MySQL 8 en Docker. El perfil <code>h2</code> permite una demo sin MySQL.</p>
+  <div class="toolbar"><button onclick="dl('d2')">Descargar SVG</button></div>
+  <div class="diagram" id="d2"><pre class="mermaid">
+flowchart TB
+  C(["👤 Cliente REST<br/>(curl, Postman, front)"])
+  SW(["👤 Desarrollador"])
+  subgraph APP["Contenedor: tickets-api [Spring Boot 3.3 / Java 17 – puerto 8080]"]
+    direction TB
+    API["<b>API REST</b><br/>/api/tickets/**<br/>JSON + HAL (HATEOAS)<br/>Versionamiento X-API-Version 1 y 2"]
+    DOC["<b>Documentación OpenAPI</b><br/>springdoc 2.6<br/>/swagger-ui.html<br/>/v3/api-docs/v1 · /v3/api-docs/v2"]
+  end
+  DB[("<b>MySQL 8.0</b><br/>[Contenedor Docker tickets-mysql]<br/>tickets_db · puerto 3306<br/>Tablas: cliente, servicio, ticket")]
+  H2[("<b>H2 en memoria</b><br/>[Perfil opcional h2]<br/>Solo demo / pruebas")]
+  C -- "HTTP · JSON" --> API
+  SW -- "HTTP" --> DOC
+  API -- "JDBC / JPA-Hibernate" --> DB
+  API -. "perfil h2" .-> H2
+  classDef person fill:#08427b,stroke:#052e56,color:#fff
+  classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
+  classDef db fill:#2f7d4f,stroke:#1f5636,color:#fff
+  classDef opt fill:#8a8a8a,stroke:#555,color:#fff
+  class C,SW person
+  class API,DOC cont
+  class DB db
+  class H2 opt
+  </pre></div>
+</section>
+
+<section id="t3">
+  <h2>Nivel 3 – Diagrama de componentes (arquitectura en capas)</h2>
+  <p class="desc">Paquetes reales de <code>com.equipo9.tickets</code>. El filtro de versión actúa antes del enrutamiento (solo en <code>/api/**</code>); el <code>GlobalExceptionHandler</code> unifica los errores en JSON.</p>
+  <div class="toolbar"><button onclick="dl('d3')">Descargar SVG</button></div>
+  <div class="diagram" id="d3"><pre class="mermaid">
+flowchart TB
+  CL(["Cliente HTTP"])
+  subgraph APP["tickets-api (Spring Boot)"]
+    direction TB
+    subgraph CFG["config"]
+      F["<b>ApiVersionFilter</b><br/>OncePerRequestFilter<br/>valida X-API-Version"]
+      P["ApiVersionProperties<br/>api.version.supported = 1, 2"]
+      O["OpenApiConfig<br/>GroupedOpenApi v1 / v2"]
+    end
+    subgraph WEB["controller"]
+      TC["<b>TicketController</b><br/>GET /api/tickets/{id}<br/>GET /api/tickets/{id}/estado (v1 / v2)<br/>POST /api/tickets/pqrs<br/>+ enlaces HATEOAS"]
+    end
+    subgraph EXC["exception"]
+      GEH["<b>GlobalExceptionHandler</b><br/>@RestControllerAdvice<br/>400 · 404 · 405 · 406 · 409 · 415 · 422 · 500"]
+      BE["BusinessException<br/>ResourceNotFoundException"]
+    end
+    subgraph SVC["service"]
+      TS["<b>TicketService</b><br/>@Transactional<br/>reglas de negocio PQRS"]
+      TM["TicketMapper<br/>Entity → DTO"]
+    end
+    subgraph DTO["dto"]
+      D1["CrearPqrsRequest<br/>TicketResponse<br/>EstadoTicketResponse / V2<br/>ErrorResponse"]
+    end
+    subgraph REPO["repository (Spring Data JPA)"]
+      TR["TicketRepository"]
+      CR["ClienteRepository"]
+      SR["ServicioRepository"]
+    end
+    subgraph ENT["entity"]
+      E["Ticket · Cliente · Servicio<br/>+ enums (TipoTicket, EstadoTicket,<br/>PrioridadTicket, CanalAtencion, ...)"]
+    end
+  end
+  DB[("MySQL 8<br/>tickets_db")]
+  CL --> F
+  F --> TC
+  F -. lee .-> P
+  TC --> TS
+  TC -. usa .-> D1
+  TS --> TM
+  TS --> TR
+  TS --> CR
+  TS --> SR
+  TS -. lanza .-> BE
+  BE -.-> GEH
+  TC -. excepciones .-> GEH
+  TR --> E
+  CR --> E
+  SR --> E
+  E -- "JPA / Hibernate · JDBC" --> DB
+  O -. documenta .-> TC
+  classDef cfg fill:#e8eefb,stroke:#1f6feb,color:#1c2430
+  classDef web fill:#dff3e6,stroke:#2f7d4f,color:#1c2430
+  classDef svc fill:#fff4d6,stroke:#b58105,color:#1c2430
+  classDef data fill:#f3e3f7,stroke:#8a3fa0,color:#1c2430
+  classDef exc fill:#fde4e4,stroke:#c2433d,color:#1c2430
+  class F,P,O cfg
+  class TC web
+  class TS,TM,D1 svc
+  class TR,CR,SR,E data
+  class GEH,BE exc
+  </pre></div>
+</section>
+
+<section id="t4">
+  <h2>Diagrama de despliegue (UML)</h2>
+  <p class="desc">Entorno de desarrollo/entrega: la aplicación corre en el host con <code>mvn spring-boot:run</code> (JVM 17+) y MySQL en un contenedor Docker definido en <code>docker-compose.yml</code>, con volumen persistente y scripts de inicialización (<code>schema.sql</code>, <code>data.sql</code>).</p>
+  <div class="toolbar"><button onclick="dl('d4')">Descargar SVG</button></div>
+  <div class="diagram" id="d4"><pre class="mermaid">
+flowchart LR
+  subgraph CLI["«device» Equipo del usuario"]
+    BR["«artifact» Navegador / curl / Postman"]
+  end
+  subgraph HOST["«device» Máquina de desarrollo (host)"]
+    subgraph JVM["«execution environment» JVM 17 + Maven"]
+      APP["«artifact» tickets-api-1.0.0.jar<br/>Spring Boot · Tomcat embebido<br/>puerto 8080"]
+    end
+    subgraph DOCKER["«execution environment» Docker Engine"]
+      subgraph CT["«container» tickets-mysql (mysql:8.0)"]
+        MY[("MySQL Server<br/>puerto 3306<br/>tickets_db · utf8mb4")]
+      end
+      VOL[["volumen mysql_data"]]
+      INIT["Scripts init:<br/>01-schema.sql · 02-data.sql"]
+    end
+  end
+  BR -- "HTTP :8080<br/>X-API-Version" --> APP
+  APP -- "JDBC :3306<br/>usuario tickets" --> MY
+  MY --- VOL
+  INIT -. "docker-entrypoint-initdb.d" .-> MY
+  classDef a fill:#dbe9ff,stroke:#1f6feb,color:#1c2430
+  classDef b fill:#dff3e6,stroke:#2f7d4f,color:#1c2430
+  class APP,BR a
+  class MY,VOL,INIT b
+  </pre></div>
+</section>
+
+<section id="t5">
+  <h2>Secuencia – POST /api/tickets/pqrs (crear PQRS)</h2>
+  <p class="desc">Incluye la validación del header de versión, la validación del cuerpo, las reglas de negocio (cliente/servicio activos → 422) y la construcción de la respuesta 201 con <code>Location</code> y enlaces HATEOAS.</p>
+  <div class="toolbar"><button onclick="dl('d5')">Descargar SVG</button></div>
+  <div class="diagram" id="d5"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor C as Cliente
+  participant F as ApiVersionFilter
+  participant TC as TicketController
+  participant TS as TicketService
+  participant CR as Cliente/Servicio Repository
+  participant TR as TicketRepository
+  participant DB as MySQL
+  participant GEH as GlobalExceptionHandler
+  C->>F: POST /api/tickets/pqrs (X-API-Version, JSON)
+  alt header ausente o versión no soportada
+    F-->>C: 400 Bad Request (JSON)
+  else versión válida
+    F->>TC: continúa la cadena de filtros
+    TC->>TC: @Valid CrearPqrsRequest
+    TC->>TS: crearPqrs(request)
+    TS->>CR: findById(clienteId)
+    CR->>DB: SELECT cliente
+    DB-->>CR: fila / vacío
+    TS->>CR: findById(servicioId)
+    CR->>DB: SELECT servicio
+    DB-->>CR: fila / vacío
+    alt no existe cliente o servicio
+      TS-->>GEH: ResourceNotFoundException
+      GEH-->>C: 404 Not Found
+    else cliente o servicio inactivo
+      TS-->>GEH: BusinessException
+      GEH-->>C: 422 Unprocessable Entity
+    else datos válidos
+      TS->>TR: countByTipo(PQRS) → número PQRS-AAAA-NNNN
+      TS->>TR: save(ticket ABIERTO)
+      TR->>DB: INSERT ticket
+      DB-->>TR: id generado
+      TS-->>TC: TicketResponse (vía TicketMapper)
+      TC->>TC: agrega _links (self, crear-pqrs)
+      TC-->>F: 201 Created + Location
+      F-->>C: 201 + header X-API-Version + JSON HAL
+    end
+  end
+  </pre></div>
+</section>
+
+<section id="t6">
+  <h2>Modelo de datos relacional (MySQL)</h2>
+  <p class="desc">Tablas <code>cliente</code>, <code>servicio</code> y <code>ticket</code> definidas en <code>db/schema.sql</code>. Un cliente y un servicio pueden tener muchos tickets.</p>
+  <div class="toolbar"><button onclick="dl('d6')">Descargar SVG</button></div>
+  <div class="diagram" id="d6"><pre class="mermaid">
+erDiagram
+  CLIENTE ||--o{ TICKET : "registra"
+  SERVICIO ||--o{ TICKET : "afecta / referencia"
+  CLIENTE {
+    BIGINT id PK
+    VARCHAR documento UK
+    VARCHAR tipo_documento
+    VARCHAR nombre
+    VARCHAR email
+    VARCHAR telefono
+    VARCHAR direccion
+    BOOLEAN activo
+    TIMESTAMP creado_en
+  }
+  SERVICIO {
+    BIGINT id PK
+    VARCHAR codigo UK
+    VARCHAR nombre
+    VARCHAR tipo "INTERNET, TELEVISION, PAQUETE, TELEFONIA"
+    VARCHAR descripcion
+    BOOLEAN activo
+  }
+  TICKET {
+    BIGINT id PK
+    VARCHAR numero UK
+    VARCHAR tipo "INCIDENCIA, PQRS"
+    VARCHAR estado "ABIERTO, EN_PROCESO, RESUELTO, CERRADO, RECHAZADO"
+    VARCHAR prioridad
+    VARCHAR asunto
+    TEXT descripcion
+    VARCHAR categoria_pqrs "solo PQRS"
+    VARCHAR canal
+    BIGINT cliente_id FK
+    BIGINT servicio_id FK
+    TIMESTAMP creado_en
+    TIMESTAMP actualizado_en
+  }
+  </pre></div>
+</section>
+
+</main>
+
+<!-- Mermaid: genera los diagramas a partir del texto de cada <pre class="mermaid"> -->
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "loose",
+    theme: "default",
+    flowchart: { htmlLabels: true, curve: "basis", useMaxWidth: false },
+    sequence: { useMaxWidth: false }
+  });
+
+  // Se renderiza cada diagrama cuando su pestaña se muestra (evita errores de tamaño en pestañas ocultas)
+  const done = new Set();
+  async function render(id) {
+    if (done.has(id)) return;
+    done.add(id);
+    await mermaid.run({ nodes: document.querySelectorAll("#" + id + " .mermaid") });
+  }
+
+  document.querySelectorAll("#tabs button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#tabs button, section").forEach(e => e.classList.remove("active"));
+      btn.classList.add("active");
+      const sec = document.getElementById(btn.dataset.t);
+      sec.classList.add("active");
+      render(btn.dataset.t);
+    });
+  });
+
+  window.dl = function (id) {
+    const svg = document.querySelector("#" + id + " svg");
+    if (!svg) return alert("El diagrama aún no se ha generado.");
+    const blob = new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = id + ".svg";
+    a.click();
+  };
+
+  render("t1");
+</script>
+</body>
+</html>
