@@ -29,7 +29,7 @@
 
 <header>
   <h1>Diagrama de arquitectura – API REST de Tickets (Equipo 9)</h1>
-  <p>Spring Boot 3.3 · Java 17 · Spring Data JPA · HATEOAS · MySQL 8 · springdoc-openapi. Modelo C4 (niveles 1–3), despliegue UML, secuencia y modelo de datos.</p>
+  <p>Spring Boot 3.3 · Java 17 · Spring Data JPA · HATEOAS · MySQL 8 · Redis 7 · Prometheus · Grafana · Docker Compose · springdoc-openapi. Modelo C4 (niveles 1–3), despliegue UML, secuencias y modelo de datos.</p>
 </header>
 
 <nav id="tabs">
@@ -39,100 +39,117 @@
   <button data-t="t4">4. Despliegue</button>
   <button data-t="t5">5. Secuencia POST PQRS</button>
   <button data-t="t6">6. Modelo de datos</button>
+  <button data-t="t7">7. Secuencia GET estado (caché)</button>
 </nav>
 
 <main>
 
 <section id="t1" class="active">
   <h2>Nivel 1 – Diagrama de contexto</h2>
-  <p class="desc">El cliente o agente consume la API REST de tickets (incidencias de internet/TV y PQRS) y consulta su documentación en Swagger UI. La API persiste en MySQL.</p>
+  <p class="desc">El cliente o agente consume la API REST de tickets (incidencias de internet/TV y PQRS); el desarrollador consulta la documentación en Swagger UI y el equipo de operaciones monitorea el sistema en Grafana.</p>
   <div class="toolbar"><button onclick="dl('d1')">Descargar SVG</button></div>
   <div class="diagram" id="d1"><pre class="mermaid">
 flowchart LR
   U(["👤 Cliente / Agente de soporte<br/><i>Consulta estado de incidencias<br/>y registra PQRS</i>"])
   D(["👤 Desarrollador<br/><i>Revisa la documentación<br/>y prueba endpoints</i>"])
-  S["<b>Sistema de Tickets API</b><br/>[Sistema de software]<br/>Gestiona tickets de incidencia y PQRS<br/>para servicios de telecomunicaciones"]
-  DB[("<b>MySQL 8</b><br/>[Sistema externo]<br/>Base de datos tickets_db")]
-  U -- "HTTPS/JSON<br/>X-API-Version" --> S
+  OP(["👤 Operaciones / DevOps<br/><i>Monitorea salud, tráfico,<br/>latencia y caché</i>"])
+  S["<b>Sistema de Tickets</b><br/>[Sistema de software]<br/>Gestiona tickets de incidencia y PQRS<br/>para servicios de telecomunicaciones<br/>(API + BD + caché + observabilidad)"]
+  U -- "HTTP/JSON (HAL)<br/>X-API-Version: 1 | 2" --> S
   D -- "Swagger UI /<br/>OpenAPI JSON" --> S
-  S -- "JDBC" --> DB
+  OP -- "Dashboards Grafana<br/>(HTTP :3000)" --> S
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef sys fill:#1168bd,stroke:#0b4884,color:#fff
-  classDef ext fill:#6b6b6b,stroke:#444,color:#fff
-  class U,D person
+  class U,D,OP person
   class S sys
-  class DB ext
   </pre></div>
 </section>
 
 <section id="t2">
   <h2>Nivel 2 – Diagrama de contenedores</h2>
-  <p class="desc">Una aplicación Spring Boot (JAR ejecutable en el puerto 8080) con sus tres puntos de entrada y una base de datos MySQL 8 en Docker. El perfil <code>h2</code> permite una demo sin MySQL.</p>
+  <p class="desc">Cinco contenedores Docker orquestados con <code>docker-compose.yml</code>: la API Spring Boot, MySQL 8 (persistencia relacional), Redis 7 (caché de consultas, TTL 60 s), Prometheus (recolección de métricas cada 15 s) y Grafana (dashboards). El perfil <code>h2</code> permite una demo sin infraestructura.</p>
   <div class="toolbar"><button onclick="dl('d2')">Descargar SVG</button></div>
   <div class="diagram" id="d2"><pre class="mermaid">
 flowchart TB
   C(["👤 Cliente REST<br/>(curl, Postman, front)"])
   SW(["👤 Desarrollador"])
-  subgraph APP["Contenedor: tickets-api [Spring Boot 3.3 / Java 17 – puerto 8080]"]
+  OP(["👤 Operaciones"])
+  subgraph SYS["Sistema de Tickets – docker compose"]
     direction TB
-    API["<b>API REST</b><br/>/api/tickets/**<br/>JSON + HAL (HATEOAS)<br/>Versionamiento X-API-Version 1 y 2"]
-    DOC["<b>Documentación OpenAPI</b><br/>springdoc 2.6<br/>/swagger-ui.html<br/>/v3/api-docs/v1 · /v3/api-docs/v2"]
+    subgraph APP["Contenedor: tickets-api [Spring Boot 3.3 / Java 17 – :8080]"]
+      direction TB
+      API["<b>API REST</b><br/>GET /api/tickets (paginado)<br/>GET /api/tickets/{id}<br/>GET /api/tickets/{id}/estado (v1/v2)<br/>POST /api/tickets/pqrs<br/>JSON + HAL · X-API-Version"]
+      DOC["<b>Documentación OpenAPI</b><br/>/swagger-ui.html<br/>/v3/api-docs/v1 · v2"]
+      ACT["<b>Actuator + Micrometer</b><br/>/actuator/health<br/>/actuator/prometheus"]
+    end
+    DB[("<b>MySQL 8.0</b><br/>[tickets-mysql :3306]<br/>tickets_db<br/>cliente · servicio · ticket")]
+    RD[("<b>Redis 7</b><br/>[tickets-redis :6379]<br/>Caché ticketById,<br/>estadoIncidenciaV1/V2 · TTL 60 s")]
+    PR["<b>Prometheus 2.54</b><br/>[tickets-prometheus :9090]<br/>scrape cada 15 s"]
+    GF["<b>Grafana 11.2</b><br/>[tickets-grafana :3000]<br/>Dashboard Tickets API - Equipo 9"]
   end
-  DB[("<b>MySQL 8.0</b><br/>[Contenedor Docker tickets-mysql]<br/>tickets_db · puerto 3306<br/>Tablas: cliente, servicio, ticket")]
-  H2[("<b>H2 en memoria</b><br/>[Perfil opcional h2]<br/>Solo demo / pruebas")]
   C -- "HTTP · JSON" --> API
   SW -- "HTTP" --> DOC
   API -- "JDBC / JPA-Hibernate" --> DB
-  API -. "perfil h2" .-> H2
+  API -- "Spring Cache · RESP" --> RD
+  PR -- "GET /actuator/prometheus" --> ACT
+  GF -- "PromQL" --> PR
+  OP -- "HTTP :3000" --> GF
   classDef person fill:#08427b,stroke:#052e56,color:#fff
   classDef cont fill:#438dd5,stroke:#2e6295,color:#fff
   classDef db fill:#2f7d4f,stroke:#1f5636,color:#fff
-  classDef opt fill:#8a8a8a,stroke:#555,color:#fff
-  class C,SW person
-  class API,DOC cont
+  classDef cache fill:#c2433d,stroke:#8a2a26,color:#fff
+  classDef obs fill:#b58105,stroke:#7d5a03,color:#fff
+  class C,SW,OP person
+  class API,DOC,ACT cont
   class DB db
-  class H2 opt
+  class RD cache
+  class PR,GF obs
   </pre></div>
 </section>
 
 <section id="t3">
   <h2>Nivel 3 – Diagrama de componentes (arquitectura en capas)</h2>
-  <p class="desc">Paquetes reales de <code>com.equipo9.tickets</code>. El filtro de versión actúa antes del enrutamiento (solo en <code>/api/**</code>); el <code>GlobalExceptionHandler</code> unifica los errores en JSON.</p>
+  <p class="desc">Paquetes reales de <code>com.equipo9.tickets</code>. El filtro de versión actúa antes del enrutamiento (solo en <code>/api/**</code>); el <code>GlobalExceptionHandler</code> unifica los errores en JSON; <code>TicketService</code> cachea las consultas en Redis (<code>@Cacheable</code>/<code>@CacheEvict</code>) y publica la métrica de negocio <code>tickets_pqrs_creados_total</code>.</p>
   <div class="toolbar"><button onclick="dl('d3')">Descargar SVG</button></div>
   <div class="diagram" id="d3"><pre class="mermaid">
 flowchart TB
   CL(["Cliente HTTP"])
+  PRM(["Prometheus"])
   subgraph APP["tickets-api (Spring Boot)"]
     direction TB
     subgraph CFG["config"]
       F["<b>ApiVersionFilter</b><br/>OncePerRequestFilter<br/>valida X-API-Version"]
       P["ApiVersionProperties<br/>api.version.supported = 1, 2"]
       O["OpenApiConfig<br/>GroupedOpenApi v1 / v2"]
+      CC["<b>CacheConfig</b><br/>RedisCacheManager<br/>TTL 60 s · JSON · estadísticas"]
     end
     subgraph WEB["controller"]
-      TC["<b>TicketController</b><br/>GET /api/tickets/{id}<br/>GET /api/tickets/{id}/estado (v1 / v2)<br/>POST /api/tickets/pqrs<br/>+ enlaces HATEOAS"]
+      TC["<b>TicketController</b><br/>GET /api/tickets (paginado)<br/>GET /api/tickets/{id}<br/>GET /api/tickets/{id}/estado (v1 / v2)<br/>POST /api/tickets/pqrs<br/>+ enlaces HATEOAS"]
     end
     subgraph EXC["exception"]
       GEH["<b>GlobalExceptionHandler</b><br/>@RestControllerAdvice<br/>400 · 404 · 405 · 406 · 409 · 415 · 422 · 500"]
       BE["BusinessException<br/>ResourceNotFoundException"]
     end
     subgraph SVC["service"]
-      TS["<b>TicketService</b><br/>@Transactional<br/>reglas de negocio PQRS"]
+      TS["<b>TicketService</b><br/>@Transactional · @Cacheable / @CacheEvict<br/>reglas de negocio PQRS<br/>Counter tickets.pqrs.creados"]
       TM["TicketMapper<br/>Entity → DTO"]
     end
     subgraph DTO["dto"]
       D1["CrearPqrsRequest<br/>TicketResponse<br/>EstadoTicketResponse / V2<br/>ErrorResponse"]
     end
     subgraph REPO["repository (Spring Data JPA)"]
-      TR["TicketRepository"]
+      TR["TicketRepository<br/>findAll(Pageable)"]
       CR["ClienteRepository"]
       SR["ServicioRepository"]
     end
     subgraph ENT["entity"]
       E["Ticket · Cliente · Servicio<br/>+ enums (TipoTicket, EstadoTicket,<br/>PrioridadTicket, CanalAtencion, ...)"]
     end
+    subgraph OBS["Actuator / Micrometer"]
+      MR["MeterRegistry (Prometheus)<br/>http_server_requests · cache_gets<br/>hikaricp · jvm · tickets_pqrs"]
+    end
   end
   DB[("MySQL 8<br/>tickets_db")]
+  RD[("Redis 7")]
   CL --> F
   F --> TC
   F -. lee .-> P
@@ -149,15 +166,19 @@ flowchart TB
   CR --> E
   SR --> E
   E -- "JPA / Hibernate · JDBC" --> DB
+  TS -- "caché" --> CC
+  CC -- "Lettuce" --> RD
+  TS -. métricas .-> MR
+  PRM -- "scrape" --> MR
   O -. documenta .-> TC
   classDef cfg fill:#e8eefb,stroke:#1f6feb,color:#1c2430
   classDef web fill:#dff3e6,stroke:#2f7d4f,color:#1c2430
   classDef svc fill:#fff4d6,stroke:#b58105,color:#1c2430
   classDef data fill:#f3e3f7,stroke:#8a3fa0,color:#1c2430
   classDef exc fill:#fde4e4,stroke:#c2433d,color:#1c2430
-  class F,P,O cfg
+  class F,P,O,CC cfg
   class TC web
-  class TS,TM,D1 svc
+  class TS,TM,D1,MR svc
   class TR,CR,SR,E data
   class GEH,BE exc
   </pre></div>
@@ -165,39 +186,69 @@ flowchart TB
 
 <section id="t4">
   <h2>Diagrama de despliegue (UML)</h2>
-  <p class="desc">Entorno de desarrollo/entrega: la aplicación corre en el host con <code>mvn spring-boot:run</code> (JVM 17+) y MySQL en un contenedor Docker definido en <code>docker-compose.yml</code>, con volumen persistente y scripts de inicialización (<code>schema.sql</code>, <code>data.sql</code>).</p>
+  <p class="desc">Todo el sistema se despliega con <code>docker compose up -d --build</code> en un Docker Engine, sobre la red bridge del proyecto. La imagen de la API se construye con un <code>Dockerfile</code> multi-etapa (Maven → JRE 17, usuario no root). MySQL se inicializa con <code>schema.sql</code> y <code>data.sql</code>; Prometheus y Grafana se aprovisionan desde <code>observability/</code>. Cada servicio con estado usa un volumen persistente.</p>
   <div class="toolbar"><button onclick="dl('d4')">Descargar SVG</button></div>
   <div class="diagram" id="d4"><pre class="mermaid">
-flowchart LR
+flowchart TB
   subgraph CLI["«device» Equipo del usuario"]
     BR["«artifact» Navegador / curl / Postman"]
   end
-  subgraph HOST["«device» Máquina de desarrollo (host)"]
-    subgraph JVM["«execution environment» JVM 17 + Maven"]
-      APP["«artifact» tickets-api-1.0.0.jar<br/>Spring Boot · Tomcat embebido<br/>puerto 8080"]
+  subgraph HOST["«device» Servidor / máquina host · «execution environment» Docker Engine (red bridge del compose)"]
+    direction TB
+    subgraph CA["«container» tickets-api · eclipse-temurin:17-jre<br/>(imagen del Dockerfile multi-etapa)"]
+      APP["«artifact» app.jar<br/>Spring Boot · Tomcat :8080<br/>perfil docker · usuario no root"]
     end
-    subgraph DOCKER["«execution environment» Docker Engine"]
-      subgraph CT["«container» tickets-mysql (mysql:8.0)"]
-        MY[("MySQL Server<br/>puerto 3306<br/>tickets_db · utf8mb4")]
+    subgraph DATA[" "]
+      direction LR
+      subgraph CM["«container» tickets-mysql · mysql:8.0"]
+        MY[("MySQL :3306<br/>tickets_db")]
+        INIT["01-schema.sql<br/>02-data.sql"]
+        V1[["vol mysql_data"]]
       end
-      VOL[["volumen mysql_data"]]
-      INIT["Scripts init:<br/>01-schema.sql · 02-data.sql"]
+      subgraph CR["«container» tickets-redis · redis:7-alpine"]
+        RS[("Redis :6379")]
+        V2[["vol redis_data"]]
+      end
+      subgraph CP["«container» tickets-prometheus · prom/prometheus:v2.54.1"]
+        PS["Prometheus :9090"]
+        PCFG["prometheus.yml"]
+        V3[["vol prometheus_data"]]
+      end
+      subgraph CG["«container» tickets-grafana · grafana/grafana:11.2.0"]
+        GS["Grafana :3000"]
+        GCFG["provisioning:<br/>datasource + dashboard"]
+        V4[["vol grafana_data"]]
+      end
     end
   end
-  BR -- "HTTP :8080<br/>X-API-Version" --> APP
-  APP -- "JDBC :3306<br/>usuario tickets" --> MY
-  MY --- VOL
-  INIT -. "docker-entrypoint-initdb.d" .-> MY
+  BR -- "HTTP :8080 · X-API-Version" --> APP
+  BR -- "HTTP :3000" --> GS
+  APP -- "JDBC mysql:3306" --> MY
+  APP -- "RESP redis:6379" --> RS
+  PS -- "scrape app:8080/actuator/prometheus" --> APP
+  GS -- "PromQL prometheus:9090" --> PS
+  INIT -.- MY
+  MY --- V1
+  RS --- V2
+  PCFG -.- PS
+  PS --- V3
+  GCFG -.- GS
+  GS --- V4
   classDef a fill:#dbe9ff,stroke:#1f6feb,color:#1c2430
   classDef b fill:#dff3e6,stroke:#2f7d4f,color:#1c2430
+  classDef c fill:#fde4e4,stroke:#c2433d,color:#1c2430
+  classDef d fill:#fff4d6,stroke:#b58105,color:#1c2430
   class APP,BR a
-  class MY,VOL,INIT b
+  class MY,V1,INIT b
+  class RS,V2 c
+  class PS,GS,V3,V4,PCFG,GCFG d
+  style DATA fill:none,stroke:none
   </pre></div>
 </section>
 
 <section id="t5">
   <h2>Secuencia – POST /api/tickets/pqrs (crear PQRS)</h2>
-  <p class="desc">Incluye la validación del header de versión, la validación del cuerpo, las reglas de negocio (cliente/servicio activos → 422) y la construcción de la respuesta 201 con <code>Location</code> y enlaces HATEOAS.</p>
+  <p class="desc">Incluye la validación del header de versión, la validación del cuerpo, las reglas de negocio (cliente/servicio activos → 422) y la invalidación de la caché Redis, la métrica de negocio y la construcción de la respuesta 201 con <code>Location</code> y enlaces HATEOAS.</p>
   <div class="toolbar"><button onclick="dl('d5')">Descargar SVG</button></div>
   <div class="diagram" id="d5"><pre class="mermaid">
 sequenceDiagram
@@ -209,6 +260,7 @@ sequenceDiagram
   participant CR as Cliente/Servicio Repository
   participant TR as TicketRepository
   participant DB as MySQL
+  participant RD as Redis
   participant GEH as GlobalExceptionHandler
   C->>F: POST /api/tickets/pqrs (X-API-Version, JSON)
   alt header ausente o versión no soportada
@@ -234,6 +286,8 @@ sequenceDiagram
       TS->>TR: save(ticket ABIERTO)
       TR->>DB: INSERT ticket
       DB-->>TR: id generado
+      TS->>TS: incrementa métrica tickets_pqrs_creados_total
+      TS->>RD: @CacheEvict ticketById / estadoIncidenciaV1 / V2
       TS-->>TC: TicketResponse (vía TicketMapper)
       TC->>TC: agrega _links (self, crear-pqrs)
       TC-->>F: 201 Created + Location
@@ -285,6 +339,48 @@ erDiagram
     TIMESTAMP creado_en
     TIMESTAMP actualizado_en
   }
+  </pre></div>
+</section>
+
+<section id="t7">
+  <h2>Secuencia – GET /api/tickets/{id}/estado con caché Redis</h2>
+  <p class="desc">La primera consulta de un ticket va a MySQL y guarda el resultado en Redis (TTL 60 s); las siguientes se responden desde Redis sin tocar la base de datos. Spring enruta a v1 o v2 según el header <code>X-API-Version</code>. Micrometer registra cada petición y cada hit/miss de caché para Prometheus.</p>
+  <div class="toolbar"><button onclick="dl('d7')">Descargar SVG</button></div>
+  <div class="diagram" id="d7"><pre class="mermaid">
+sequenceDiagram
+  autonumber
+  actor C as Cliente
+  participant F as ApiVersionFilter
+  participant TC as TicketController
+  participant TS as TicketService
+  participant RD as Redis
+  participant TR as TicketRepository
+  participant DB as MySQL
+  participant M as Micrometer
+  C->>F: GET /api/tickets/1/estado (X-API-Version: 1|2)
+  F->>TC: versión válida → consultarEstado (v1) / consultarEstadoV2 (v2)
+  TC->>TS: consultarEstadoIncidencia(1)
+  TS->>RD: GET estadoIncidenciaV1::1
+  alt cache hit
+    RD-->>TS: EstadoTicketResponse (JSON)
+    TS->>M: cache_gets_total{result="hit"}
+  else cache miss
+    RD-->>TS: (nil)
+    TS->>M: cache_gets_total{result="miss"}
+    TS->>TR: findByIdAndTipo(1, INCIDENCIA)
+    TR->>DB: SELECT ticket + cliente + servicio
+    alt no existe o no es incidencia
+      DB-->>TR: vacío
+      TS-->>C: 404 Not Found (JSON vía GlobalExceptionHandler)
+    else encontrado
+      DB-->>TR: fila
+      TS->>RD: SET estadoIncidenciaV1::1 (TTL 60 s)
+    end
+  end
+  TS-->>TC: EstadoTicketResponse
+  TC->>TC: _links self, ticket, crear-pqrs, tickets
+  TC-->>C: 200 OK + X-API-Version + JSON HAL
+  TC->>M: http_server_requests_seconds{uri, status}
   </pre></div>
 </section>
 

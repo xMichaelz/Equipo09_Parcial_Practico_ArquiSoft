@@ -14,13 +14,28 @@ Aplicación Spring Boot para el parcial práctico de Arquitectura de Software.
 | 6 | Versionamiento por **Custom Request Header** | Header `X-API-Version` (1 y 2) | ✅ |
 | 7 | **HATEOAS** | `_links` navegables + header `Location` | ✅ |
 | 8 | **Códigos de estado HTTP** | 200, 201, 400, 404, 405, 406, 415, 422, 500 | ✅ |
+| 9 | **Evidencias** de funcionamiento y pruebas | [`docs/evidencias.md`](docs/evidencias.md) (generado contra el stack Docker) + 44 pruebas automatizadas | ✅ |
+| 10 | **Repositorio GitHub** | https://github.com/xMichaelz/Equipo09_Parcial_Practico_ArquiSoft | ✅ |
+| 11 | **Diagrama de arquitectura** (C4 + UML) | [`diagrama-arquitectura.html`](diagrama-arquitectura.html): contexto, contenedores, componentes, despliegue, secuencias y modelo de datos | ✅ |
 | 12 | **Contenedores Docker** | `Dockerfile` + `docker compose` (app, MySQL, Redis, Prometheus, Grafana) | ✅ |
-| 13 | **Observabilidad** Prometheus / Grafana | `/actuator/prometheus` + stack en `observability/` | ✅ |
-| 14 | **Caché Redis** + **paginación** | `@Cacheable` en consultas; `GET /api/tickets?page=&size=` | ✅ |
+| 13 | **Observabilidad** Prometheus / Grafana | Actuator + Micrometer → Prometheus → dashboard Grafana de 15 paneles (tráfico, latencia p50/p95/p99, errores, caché, negocio, JVM, BD) | ✅ |
+| 14 | **Caché Redis** + **paginación** | `@Cacheable`/`@CacheEvict` en Redis (TTL 60 s); `GET /api/tickets?page=&size=&sort=` | ✅ |
 
-Cada punto funcional está cubierto por pruebas (`TicketApiIntegrationTest`) y evidencias en [`docs/evidencias.md`](docs/evidencias.md).
+Cada punto está cubierto por pruebas (`TicketApiIntegrationTest`, `TicketServiceTest`, `CacheConfigTest`) y por las
+evidencias en [`docs/evidencias.md`](docs/evidencias.md).
 
-> Frontend y diagramas C4/UML quedan fuera de este alcance de código (se anexan aparte si el curso lo pide).
+## 11. Diagrama de arquitectura
+
+Abrir [`diagrama-arquitectura.html`](diagrama-arquitectura.html) en el navegador (requiere internet para cargar Mermaid).
+Cada pestaña permite descargar el diagrama en SVG.
+
+1. **Contexto (C4 N1)** — actores (cliente, desarrollador, operaciones) y el sistema.
+2. **Contenedores (C4 N2)** — API, MySQL, Redis, Prometheus y Grafana.
+3. **Componentes (C4 N3)** — capas reales del código (`config`, `controller`, `service`, `repository`…).
+4. **Despliegue (UML)** — contenedores Docker, puertos, volúmenes y archivos de aprovisionamiento.
+5. **Secuencia POST PQRS** — validación, reglas de negocio, invalidación de caché y 201 + `Location`.
+6. **Modelo de datos** — entidades `cliente`, `servicio`, `ticket`.
+7. **Secuencia GET estado** — flujo cache hit / cache miss con Redis y métricas.
 
 ## Stack
 
@@ -52,6 +67,7 @@ observability/
   grafana/        # datasource + dashboard
 Dockerfile        # imagen de la API
 docker-compose.yml
+diagrama-arquitectura.html  # diagramas C4 / UML (punto 11)
 scripts/
   evidencias.sh
 docs/
@@ -132,20 +148,34 @@ curl -s http://localhost:8080/actuator/health
 
 ## 13. Observabilidad (Prometheus / Grafana)
 
-- Actuator expone métricas en `/actuator/prometheus` y salud en `/actuator/health`.
-- Prometheus scrapea la app cada 15s (`observability/prometheus/prometheus.yml`).
-- Grafana trae el datasource Prometheus y un dashboard básico **Tickets API - Equipo 9**.
+- **Actuator** expone `/actuator/health` (con el estado de MySQL y Redis) y `/actuator/prometheus`.
+- **Micrometer** publica:
+  - `http_server_requests_seconds_*` con histograma (percentiles p50/p95/p99) por endpoint y código HTTP.
+  - `cache_gets_total{cache, result="hit|miss"}` y `cache_puts_total` de cada caché Redis.
+  - `tickets_pqrs_creados_total{categoria, servicio}` — métrica de negocio propia.
+  - `hikaricp_connections_*` (pool MySQL), `jvm_*`, `process_cpu_usage`.
+- **Prometheus** scrapea la app cada 15 s (`observability/prometheus/prometheus.yml`).
+- **Grafana** se aprovisiona sola (datasource + dashboard **Tickets API - Equipo 9**) con 15 paneles en 4 filas:
+  resumen (API arriba, peticiones, % 5xx, cache hit ratio, PQRS creadas, p95), tráfico HTTP,
+  caché Redis y negocio, JVM y base de datos.
 
 Tras `docker compose up -d --build`:
 
-1. Abrir Grafana → http://localhost:3000 (`admin` / `admin`).
-2. Dashboard aprovisionado: *Tickets API - Equipo 9*.
-3. Verificar targets en Prometheus → http://localhost:9090/targets.
+1. Abrir Grafana → http://localhost:3000 (`admin` / `admin`) → *Dashboards → Tickets API → Tickets API - Equipo 9*.
+2. Verificar el target en Prometheus → http://localhost:9090/targets (estado **UP**).
+3. Generar tráfico (por ejemplo con `./scripts/evidencias.sh`) para ver las gráficas moverse.
 
 ## 14. Caché Redis + paginación
 
-- Consultas `GET /api/tickets/{id}` y `GET /api/tickets/{id}/estado` usan `@Cacheable` (TTL 60s).
+- Consultas `GET /api/tickets/{id}` y `GET /api/tickets/{id}/estado` (v1 y v2) usan `@Cacheable` sobre Redis
+  (cachés `ticketById`, `estadoIncidenciaV1`, `estadoIncidenciaV2`, TTL 60 s, valores en JSON).
 - El `POST /api/tickets/pqrs` invalida esas cachés (`@CacheEvict`).
+- Ver la caché en acción:
+
+```bash
+docker exec tickets-redis redis-cli KEYS '*'          # claves cacheadas
+docker exec tickets-redis redis-cli TTL estadoIncidenciaV1::1
+```
 - Listado paginado:
 
 ```bash
@@ -175,6 +205,8 @@ del cuerpo del POST y todas las respuestas posibles con su esquema (`Ticket`, `E
 | GET    | `/api/tickets/{id}/estado` | 1, 2      | Estado de un ticket de incidencia             |
 | POST   | `/api/tickets/pqrs`        | 1, 2      | Crear ticket PQRS                             |
 | GET    | `/api/tickets/{id}`        | 1, 2      | Detalle de un ticket (destino de `self`/`Location`) |
+| GET    | `/actuator/health`         | —         | Salud de la app, MySQL y Redis                |
+| GET    | `/actuator/prometheus`     | —         | Métricas para Prometheus                      |
 
 ## 5. Formato JSON
 
@@ -218,15 +250,17 @@ curl -s localhost:8080/api/tickets/4/estado -H "X-API-Version: 2" | jq '{estado,
 
 | Recurso | Enlaces |
 |---------|---------|
-| Estado de incidencia | `self`, `ticket` (detalle), `crear-pqrs` |
-| Detalle de ticket | `self`, `estado` (solo si es INCIDENCIA), `crear-pqrs` |
-| PQRS creada (201) | `self` (= header `Location`), `crear-pqrs` |
+| Estado de incidencia | `self`, `ticket` (detalle), `crear-pqrs`, `tickets` (colección) |
+| Detalle de ticket | `self`, `estado` (solo si es INCIDENCIA), `crear-pqrs`, `tickets` |
+| PQRS creada (201) | `self` (= header `Location`), `crear-pqrs`, `tickets` |
+| Listado paginado | `self`, `first`, `prev`, `next`, `last`, `crear-pqrs`; cada ítem con sus propios enlaces |
 
 ```json
 "_links": {
   "self":       { "href": "http://localhost:8080/api/tickets/1/estado" },
   "ticket":     { "href": "http://localhost:8080/api/tickets/1" },
-  "crear-pqrs": { "href": "http://localhost:8080/api/tickets/pqrs" }
+  "crear-pqrs": { "href": "http://localhost:8080/api/tickets/pqrs" },
+  "tickets":    { "href": "http://localhost:8080/api/tickets" }
 }
 ```
 
@@ -306,16 +340,24 @@ tickets de incidencia 1, 2 y 4 (útiles para el GET) y PQRS 3.
 mvn test
 ```
 
+44 pruebas:
+
 - `TicketServiceTest` — pruebas unitarias del servicio (Mockito).
 - `TicketApiIntegrationTest` — pruebas de integración (Spring Boot + H2) agrupadas por punto
   del parcial: funcionalidad (1–3), OpenAPI (4), JSON (5), versionamiento (6), HATEOAS (7),
   códigos HTTP (8), observabilidad (13) y paginación/caché (14).
+- `CacheConfigTest` — ida y vuelta de los DTO por el serializador real de Redis (fechas `LocalDateTime`).
 
-Para regenerar las evidencias con la app corriendo (requiere `curl` y `jq`):
+Para regenerar las evidencias (punto 9) con el stack levantado (`docker compose up -d --build`; requiere `curl`,
+`jq` y `docker`):
 
 ```bash
 ./scripts/evidencias.sh http://localhost:8080 docs/evidencias.md
 ```
+
+El reporte incluye cada petición `curl` con su código HTTP, headers y cuerpo para los puntos 1–8, y para los
+puntos 12–14 el estado de los contenedores, health check, métricas, targets y consultas de Prometheus,
+el dashboard de Grafana, la paginación y la caché Redis (miss → hit, TTL e invalidación).
 
 > El `pom.xml` fija Byte Buddy 1.17.8 para que Mockito funcione en JDK 21+ (probado con JDK 25).
 

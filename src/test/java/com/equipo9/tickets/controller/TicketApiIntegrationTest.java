@@ -106,6 +106,15 @@ class TicketApiIntegrationTest {
         }
 
         @Test
+        void listadoPaginado_documentaPageSizeSort() throws Exception {
+            mvc.perform(get("/v3/api-docs/v1"))
+                    .andExpect(jsonPath("$.paths['/api/tickets'].get.parameters[*].name",
+                            hasItems("page", "size", "sort", "X-API-Version")))
+                    .andExpect(jsonPath("$.paths['/api/tickets'].get.parameters[*].name",
+                            not(hasItems("assembler", "pageable"))));
+        }
+
+        @Test
         void swaggerUiDisponible() throws Exception {
             mvc.perform(get("/swagger-ui/index.html"))
                     .andExpect(status().isOk());
@@ -365,6 +374,19 @@ class TicketApiIntegrationTest {
             mvc.perform(get("/actuator/prometheus"))
                     .andExpect(status().isOk())
                     .andExpect(content().string(containsString("jvm_memory_used_bytes")));
+        }
+
+        @Test
+        void prometheusExponeHistogramaYMetricaDeNegocio() throws Exception {
+            mvc.perform(get("/api/tickets/1/estado").header(V, "1")).andExpect(status().isOk());
+            mvc.perform(post("/api/tickets/pqrs").header(V, "1")
+                            .contentType(MediaType.APPLICATION_JSON).content(PQRS_VALIDA))
+                    .andExpect(status().isCreated());
+
+            mvc.perform(get("/actuator/prometheus"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("http_server_requests_seconds_bucket")))
+                    .andExpect(content().string(containsString("tickets_pqrs_creados_total")));
         }
 
         @Test

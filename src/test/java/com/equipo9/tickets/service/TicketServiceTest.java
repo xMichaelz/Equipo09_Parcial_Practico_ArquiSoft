@@ -12,9 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -35,7 +36,6 @@ class TicketServiceTest {
     @Mock
     private TicketMapper ticketMapper;
 
-    @InjectMocks
     private TicketService ticketService;
 
     private Cliente cliente;
@@ -44,6 +44,9 @@ class TicketServiceTest {
 
     @BeforeEach
     void setUp() {
+        ticketService = new TicketService(ticketRepository, clienteRepository, servicioRepository,
+                ticketMapper, new SimpleMeterRegistry());
+
         cliente = new Cliente();
         cliente.setId(1L);
         cliente.setDocumento("1001234567");

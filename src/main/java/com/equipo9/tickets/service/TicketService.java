@@ -10,6 +10,8 @@ import com.equipo9.tickets.exception.ResourceNotFoundException;
 import com.equipo9.tickets.repository.ClienteRepository;
 import com.equipo9.tickets.repository.ServicioRepository;
 import com.equipo9.tickets.repository.TicketRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.Caching;
@@ -20,6 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Year;
 
+import static com.equipo9.tickets.config.CacheConfig.CACHE_ESTADO_V1;
+import static com.equipo9.tickets.config.CacheConfig.CACHE_ESTADO_V2;
+import static com.equipo9.tickets.config.CacheConfig.CACHE_TICKET;
+
 @Service
 public class TicketService {
 
@@ -27,15 +33,18 @@ public class TicketService {
     private final ClienteRepository clienteRepository;
     private final ServicioRepository servicioRepository;
     private final TicketMapper ticketMapper;
+    private final MeterRegistry meterRegistry;
 
     public TicketService(TicketRepository ticketRepository,
                          ClienteRepository clienteRepository,
                          ServicioRepository servicioRepository,
-                         TicketMapper ticketMapper) {
+                         TicketMapper ticketMapper,
+                         MeterRegistry meterRegistry) {
         this.ticketRepository = ticketRepository;
         this.clienteRepository = clienteRepository;
         this.servicioRepository = servicioRepository;
         this.ticketMapper = ticketMapper;
+        this.meterRegistry = meterRegistry;
     }
 
     /**
@@ -50,7 +59,7 @@ public class TicketService {
      * Consulta el estado de un ticket de atención a incidencias (internet / TV).
      * Resultado cacheado en Redis (o caché simple en perfiles de demo/test).
      */
-    @Cacheable(cacheNames = "estadoIncidenciaV1", key = "#ticketId")
+    @Cacheable(cacheNames = CACHE_ESTADO_V1, key = "#ticketId")
     @Transactional(readOnly = true)
     public EstadoTicketResponse consultarEstadoIncidencia(Long ticketId) {
         return ticketMapper.toEstadoResponse(buscarIncidencia(ticketId));
@@ -59,7 +68,7 @@ public class TicketService {
     /**
      * Versión 2 del estado de una incidencia: agrega descripción del estado y tiempo transcurrido.
      */
-    @Cacheable(cacheNames = "estadoIncidenciaV2", key = "#ticketId")
+    @Cacheable(cacheNames = CACHE_ESTADO_V2, key = "#ticketId")
     @Transactional(readOnly = true)
     public EstadoTicketV2Response consultarEstadoIncidenciaV2(Long ticketId) {
         return ticketMapper.toEstadoV2Response(buscarIncidencia(ticketId));
@@ -68,7 +77,7 @@ public class TicketService {
     /**
      * Consulta el detalle completo de un ticket de cualquier tipo (INCIDENCIA o PQRS).
      */
-    @Cacheable(cacheNames = "ticketById", key = "#ticketId")
+    @Cacheable(cacheNames = CACHE_TICKET, key = "#ticketId")
     @Transactional(readOnly = true)
     public TicketResponse obtenerTicket(Long ticketId) {
         Ticket ticket = ticketRepository.findById(ticketId)
@@ -88,9 +97,9 @@ public class TicketService {
      * Invalida entradas de caché relacionadas para no servir datos obsoletos.
      */
     @Caching(evict = {
-            @CacheEvict(cacheNames = "ticketById", allEntries = true),
-            @CacheEvict(cacheNames = "estadoIncidenciaV1", allEntries = true),
-            @CacheEvict(cacheNames = "estadoIncidenciaV2", allEntries = true)
+            @CacheEvict(cacheNames = CACHE_TICKET, allEntries = true),
+            @CacheEvict(cacheNames = CACHE_ESTADO_V1, allEntries = true),
+            @CacheEvict(cacheNames = CACHE_ESTADO_V2, allEntries = true)
     })
     @Transactional
     public TicketResponse crearPqrs(CrearPqrsRequest request) {
@@ -125,7 +134,20 @@ public class TicketService {
         ticket.setServicio(servicio);
 
         Ticket guardado = ticketRepository.save(ticket);
+        registrarMetricaPqrs(guardado);
         return ticketMapper.toTicketResponse(guardado);
+    }
+
+    /**
+     * Métrica de negocio para Prometheus/Grafana (punto 13): tickets_pqrs_creados_total{categoria, servicio}.
+     */
+    private void registrarMetricaPqrs(Ticket ticket) {
+        Counter.builder("tickets.pqrs.creados")
+                .description("Tickets PQRS registrados")
+                .tag("categoria", ticket.getCategoriaPqrs().name())
+                .tag("servicio", ticket.getServicio().getTipo().name())
+                .register(meterRegistry)
+                .increment();
     }
 
     private String generarNumeroPqrs() {

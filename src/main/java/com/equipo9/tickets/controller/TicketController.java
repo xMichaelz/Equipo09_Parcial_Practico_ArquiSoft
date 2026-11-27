@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -77,8 +78,8 @@ public class TicketController {
     )
     @ApiResponse(responseCode = "200", description = "Página de tickets")
     public ResponseEntity<PagedModel<EntityModel<TicketResponse>>> listarTickets(
-            @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.ASC) Pageable pageable,
-            PagedResourcesAssembler<TicketResponse> assembler) {
+            @ParameterObject @PageableDefault(size = 10, sort = "id", direction = Sort.Direction.ASC) Pageable pageable,
+            @Parameter(hidden = true) PagedResourcesAssembler<TicketResponse> assembler) {
 
         Page<TicketResponse> page = ticketService.listarTickets(pageable);
         PagedModel<EntityModel<TicketResponse>> model = assembler.toModel(page, this::toModel);

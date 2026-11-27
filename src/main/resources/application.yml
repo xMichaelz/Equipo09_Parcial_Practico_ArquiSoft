@@ -58,10 +58,15 @@ management:
         include: health,info,metrics,prometheus
   endpoint:
     health:
-      show-details: when_authorized
+      # Muestra el estado de MySQL (db), Redis y disco en /actuator/health
+      show-details: always
   metrics:
     tags:
       application: ${spring.application.name}
+    distribution:
+      # Exporta http_server_requests_seconds_bucket → percentiles p95/p99 en Grafana
+      percentiles-histogram:
+        http.server.requests: true
   prometheus:
     metrics:
       export:

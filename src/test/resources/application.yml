@@ -48,6 +48,9 @@ management:
   metrics:
     tags:
       application: tickets-api
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   prometheus:
     metrics:
       export:
